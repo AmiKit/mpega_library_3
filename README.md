@@ -1,100 +1,81 @@
 # mpega.library
 
-![mpega.library 3](mpega-hifi-box.png)
+Fast Hi-Fi MP3 decoder library for AmigaOS 3. It replaces the
+[original libmad edition](https://aminet.net/util/libs/mpega_libmad.lha)
+from 2004 by S. Skjæret.
 
-A new version of mpega.library by Ján Zahurančík, based on S. Skjæret's &
-G. Steger's [libmad edition of
-mpega.library](https://aminet.net/util/libs/mpega_libmad.lha) for AmigaOS 3
-(68020). It decodes MPEG audio (layers I, II and III) with libmad. Programs
-that use mpega.library (AmigaAMP, AMPlifier, TKPlayer, ...) work unchanged:
-just replace the library.
+The new version is as fast as the original one, but its sound decoding is
+precise. It also fixes two dozen bugs. To install it, just replace the
+library in `LIBS:` and reboot.
 
-**VERSION 3 COMES IN THREE FLAVOURS:**
+![mpega.library 3](images/mpega-hifi-box.png)
 
-- **`-bugfix`** (`mpega.library-bugfix`): the original decoder, just fixed.
-  It no longer crashes or freezes where the old one did: with some players
-  (those that give it little memory to work in), on MP3s with a loudness
-  (ReplayGain) tag, on damaged files. Music streamed from the network
-  plays to the end. Every track plays to its very last note. Mono keeps
-  both channels. Jumping within a track lands where you asked. Very loud
-  MP3s (made louder with MP3Gain, say) still crackle, as they always did;
-  `-hifi` plays them.
+## Download
 
-- **`-hifi`** (`mpega.library-hifi`): every fix of `-bugfix`, and on top of
-  that it calculates with much higher precision, so the music comes out
-  cleaner, and MP3s that were made louder than a CD allows still play
-  without crackle. It needs about 1.5 times the CPU of `-bugfix` on a real
-  Amiga (2 to 3 times in emulation, where there is CPU to spare), and it
-  follows the player's settings (quality, frequency, mono, volume,
-  loudness tag).
+**[mpega_library_3.lha](https://github.com/AmiKit/mpega_library_3/releases/latest)**, also on Aminet: util/libs
 
-- **`-hifi-forced`** (`mpega.library-hifi-forced`): the `-hifi` decoder,
-  always at the highest quality. Some players ask for lower quality or a
-  lower sample rate to save CPU; this one ignores that, and it ignores the
-  loudness tag, so you always hear the file as it was made. Volume and mono
-  still work. It also plays through small errors in a file instead of
-  stopping. For fast Amigas and emulation.
+## Highlights
 
-All three flavours contain every fix; they differ only in how they decode.
+- Hi-Fi quality at the speed of the original libmad edition of mpega.library
+  from 2004: it decodes as precisely as today's computers do, yet needs no
+  more CPU.
+- No crackle in the Hi-Fi editions, even on MP3s made louder than a CD
+  allows (with MP3Gain, for example).
+- Two dozen fixes: no more crashes, freezes or music that stops early
+  ([see what's fixed](#what-was-fixed))
+
+## Three editions
+
+- **`mpega.library`** (recommended)<br>
+  The Hi-Fi edition. It follows the player's settings (quality, frequency,
+  mono, volume, loudness tag). To install it, copy it to `LIBS:` (replace
+  the old version).
+
+- **`more/mpega.library-hifi-forced`**<br>
+  The Hi-Fi edition, but always at the highest quality, even when the player
+  asks for less to save CPU. For fast Amigas: emulation and a PiStorm.
+
+- **`more/mpega.library-bugfix-only`**<br>
+  The original libmad edition of mpega.library from 2004, but bugfixed
+  ([see what's fixed](#what-was-fixed)), with the old, less precise
+  calculations: the sound quality is lower and very loud MP3s still
+  crackle. On a 68060, install this one if precise sound isn't your
+  priority: it is much faster there.
+
+All three editions contain every fix.
 
 ## Installation
 
-Requires AmigaOS 3 and a 68020 or faster CPU. Well, rather faster one,
-definitely. No FPU required.
+Requires Kickstart 2.04 or newer. No FPU required.
 
-1. Copy your preferred flavour (see above) to `LIBS:mpega.library`,
-   replacing the old one (keep a backup if you like).
-2. Reboot, or quit your player and run `Avail FLUSH` so that the new
-   library is loaded.
+1. Copy `mpega.library` to `LIBS:`, replacing the old one (keep a backup if
+   you like). For another edition, copy it from the `more` drawer to
+   `LIBS:mpega.library` instead.
+2. Reboot, or quit your player and type `Avail FLUSH` in a Shell, so that
+   the new library is loaded.
 
 Nothing to configure: your player and AHI settings stay as they are.
-`version LIBS:mpega.library` shows which flavour is installed, e.g.
-`[020] [Hi-Fi] [64bit]`.
+`version LIBS:mpega.library` shows the edition in brackets, e.g. `[Hi-Fi]`.
 
-## Speed
+For bug reports, open an [Issue here](https://github.com/AmiKit/mpega_library_3/issues)
 
-CPU needed to play an ordinary 128 kb/s stereo MP3 at full quality; above
-100 % the music stutters.
+## Sound quality
 
-- 68020: measured (in WinUAE with exact timing, scaled to the clock). A
-  68030 at the same clock does a little better.
-- 68040 and 68060: estimated; the real numbers are, if anything, lower.
+The Hi-Fi edition gives you the same sound as a modern PC playing the same
+MP3. I played four full tracks on both and compared them:
 
-| CPU | 2004 original | 2026 `-bugfix` | 2026 `-hifi` | |
-|---|---|---|---|---|
-| 68020 at 50 MHz | 370 % | 370 % | 550 % | measured |
-| 68040 at 40 MHz | 80 % | 80 % | 115 % | estimated |
-| 68060 at 50 MHz | 40 % | 40 % | 60 % | estimated |
+| Track | Kind of MP3 | Hi-Fi edition vs. PC | Bugfix edition vs. PC |
+|:---:|:---:|:---:|:---:|
+| AmiKit X13 theme | variable bitrate, 48 kHz | 100 % match | 14 % match |
+| AmiKit X13 theme (remix) | variable bitrate, 48 kHz, very loud | 100 % match | 14 % match |
+| Sundial Aeon - Startup Sequence | 320 kb/s, with a loudness tag | 100 % match | 25 % match |
+| The Future Sound of London - Smokin Japanese Babe | 128 kb/s, the usual kind | 100 % match | 16 % match |
 
-- On a real Amiga `-bugfix` is as fast as the original.
-- In emulation (measured in WinUAE) `-bugfix` is up to 25 % faster than
-  the original.
-- On a 68020 or 68030 your player lowers the quality or the sample rate,
-  as it always did, and `-bugfix` and `-hifi` go along with it.
-- In emulation there is CPU to spare: take `-hifi` there.
-
-## Accuracy
-
-- Four full tracks were decoded with `-hifi` and compared, sample by
-  sample, with ffmpeg, the decoder most computers use.
-- The output never differs by more than one step of the 65 536 a 16-bit
-  output has, before the dither it adds on purpose (a trace of noise, as on
-  every CD); far below anything you can hear.
-- Every track plays to its very last note; the 2004 original cuts the end
-  of each one short.
-- Also tested with the players above, two of them playing at once.
-
-| Track | Kind of MP3 | Result |
-|---|---|---|
-| AmiKit X13 theme | variable bitrate, 48 kHz | matches |
-| AmiKit X13 theme (remix) | variable bitrate, 48 kHz, very loud | matches |
-| Sundial Aeon - Startup Sequence | 320 kb/s, with a loudness tag | matches |
-| The Future Sound of London - Smokin Japanese Babe | 128 kb/s, the usual kind | matches |
+Also tested in AmigaAMP, AMPlifier and TKPlayer, two of them playing at once.
 
 ## What was fixed
 
-All three flavours carry the same two dozen fixes to the 2004 libmad
-clone. The ones you were most likely to run into:
+The fixes you were most likely to run into:
 
 - It crashed with players that give it little memory to work in.
 - Music from the network, a pipe, the serial port or a CD stopped after a
@@ -113,67 +94,78 @@ clone. The ones you were most likely to run into:
 - Damaged or hostile files fail cleanly instead of crashing (the 2017
   libmad security fixes). Good files play exactly as before.
 
-The full list is in [`CHANGELOG.md`](CHANGELOG.md).
+The full list is in [`CHANGELOG.md`](CHANGELOG.md)
 
 ## Building
 
+From the `source/` folder:
+
 ```sh
-make
+docker run --rm -u "$(id -u):$(id -g)" -v "$PWD":/work -w /work \
+  amigadev/crosstools@sha256:bb1009774fb702deb6cb599335aa16f6322b3b8b2d19735cf495baa911643d5b \
+  make
 ```
 
-builds `mpega.library-bugfix`, `mpega.library-hifi` and
-`mpega.library-hifi-forced` (individually: `make mpega.library_020_bugfix`,
-`_020_hifi`, `_020_hifi_forced`). Needs the amiga-gcc cross toolchain
-(`m68k-amigaos-gcc`) in `PATH`, GNU make and `python3` (every build checks
-the linked library for the stack-swap defect). The flavours differ in build
-flags only: `-bugfix` uses `FPM_DEFAULT` / `OPT_SPEED` / `OPT_SSO`, the Hi-Fi
-flavours `FPM_64BIT` + `OPT_ACCURACY`, and `-hifi-forced` adds
-`MPEGA_FORCE_HIFI`. Only AmigaOS 3 / 68020 is built; the 2004 PPC, OS4, AROS
-and 040 targets were removed, and their sources and binaries live on in
-`original-archives/`.
+builds `mpega.library` (the Hi-Fi edition), `mpega.library-hifi-forced` and
+`mpega.library-bugfix-only` (individually: `make mpega.library_020_hifi`,
+`_020_hifi_forced`, `_020_bugfix`). The image holds the amiga-gcc cross
+toolchain with GCC 16.2.1b, GNU make and `python3` (every build checks the
+linked library for the stack-swap defect). The build stops with any other
+GCC: with gcc 6.5 the Hi-Fi editions need about 30 % more CPU. The editions
+differ in build flags only: the Bugfix edition uses `FPM_DEFAULT` /
+`OPT_SPEED` / `OPT_SSO`, the Hi-Fi editions `FPM_64BIT` + `OPT_ACCURACY`,
+the Hi-Fi forced edition adds `MPEGA_FORCE_HIFI`. The Hi-Fi editions also
+carry a second copy of the decoding code, built for the 68060 with
+`MPEGA_060INT`, which they run when they start on a 68060. Only AmigaOS 3 is
+built; the 2004 PPC, OS4, AROS and 040 targets were removed.
 
 Tests: `make check` runs the host regression harness, `make check-m68k`
-runs the built libraries under vamos. See [`tests/README.md`](tests/README.md).
+runs the built libraries under vamos. See [`source/tests/README.md`](source/tests/README.md)
 
 ## Repository layout
 
 | Path | What |
-|------|------|
-| `library_init.c/.h`, `library_base.h` | Library boilerplate / init |
-| `wrap_mpega.c/.h` | The mpega API wrapper over libmad |
-| `support.c/.h` | Memory pool and string helpers |
-| `mad/` | Robert Leslie's libmad 0.15.1b plus the hardening upstream folded in at 0.16.0, modified for 68k |
-| `mpega.fd` | Library FD (function table, register arguments) |
-| `Makefile` | 68020 build of the three flavours |
-| `include_aros/libraries/mpega.h` | The public API header |
-| `original-archives/` | Pristine upstream archives, byte for byte |
-| `tests/` | Regression harness, fixtures and the on-Amiga benchmark |
+|:---:|:---:|
+| `source/src/library_init.c/.h`, `source/src/library_base.h` | Library boilerplate / init |
+| `source/src/wrap_mpega.c/.h` | The mpega API wrapper over libmad |
+| `source/src/support.c` | Memory allocation |
+| `source/mad/` | Robert Leslie's libmad 0.15.1b plus the hardening upstream folded in at 0.16.0, modified for 68k |
+| `source/src/mpega.fd` | Library FD (function table, register arguments) |
+| `source/Makefile` | Build of the three editions |
+| `source/include_aros/libraries/mpega.h` | The public API header |
+| `images/` | Box art for the README and the archive |
+| `source/original-archives/` | Pristine upstream archives, byte for byte |
+| `source/tests/` | Regression harness, fixtures and the on-Amiga benchmark |
 
-## Credits
+## Credits & Licence
 
-These authors had no part in this version:
+This library builds on the work of these authors:
 
 - **Stephane Tavenard**: the original mpega.library (1999)
 - **Sigbjørn Skjæret (CISC)**: the libmad-based clone (2004)
-- **Robert Leslie**: libmad (in [`mad/`](mad/))
+- **Robert Leslie**: libmad (in [`source/mad/`](source/mad/))
 - **Jarmo Laakkonen**: WarpOS version (2004)
 - **Stephan Rupprecht**: OS4 version (2004)
 - **Georg Steger**: AROS i386 port (2006)
 
-Their sources are kept byte for byte under `original-archives/`:
+Their sources are kept byte for byte under `source/original-archives/`:
 `mpega_libmad.lha` (the 7th release, 68k/PPC/OS4/MorphOS) and
 `mpega_libmad.i386.tar.bz2` (the AROS port, whose 68k path is identical).
 
-## Thanks
+Versions 3.x by Ján Zahurančík / AmiKit<br>
+AmiKit - Modern Retro Amiga Experience, https://amikit.amiga.sk
 
-To **Midwan**, for the initial analysis of the first builds and his
+Thanks to **Midwan**, for the initial analysis of the first builds and his
 suggestions, which set the direction of the whole effort, to **Philipp
-Lonke** and **Falcon_11**, for beta testing, and others who helped make this
-happen.
-
-## License
+Lonke**, **Falcon_11** and **Amigafan**, for beta testing, and others who
+helped make this happen.
 
 Licensed under the **GNU GPL v2** (because libmad is GPL). See
-[`mad/COPYING`](mad/COPYING), [`mad/COPYRIGHT`](mad/COPYRIGHT) and
-[`mad/CREDITS`](mad/CREDITS). Applications using this library must be GPL too.
-The complete source is on GitHub: https://github.com/AmiKit/mpega_library_3.
+[`COPYING`](COPYING), [`source/mad/COPYRIGHT`](source/mad/COPYRIGHT) and
+[`source/mad/CREDITS`](source/mad/CREDITS)
+
+## Disclaimer
+
+THIS SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+IMPLIED. YOU USE IT AT YOUR OWN RISK. THE AUTHORS ARE NOT LIABLE FOR ANY
+DAMAGE OR LOSS OF DATA THAT ITS USE MAY CAUSE.

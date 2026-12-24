@@ -1,0 +1,214 @@
+/*
+ * mpegabench: how fast mpega.library decodes on a real Amiga. It opens
+ * LIBS:mpega.library, so install a build, run it, install the other one, run it
+ * again.
+ *
+ * mpegabench <file.mp3> [passes] [mono] [half|quart]
+ *
+ *     passes  how often to decode the file, the best pass counts (default 3)
+ *     mono    both channels mixed into one
+ *     half    low quality at half or a quarter of the sample rate
+ *     quart   (the Hi-Fi forced edition ignores it, see dec_freq)
+ *
+ * Build: make bench
+ */
+
+#include <exec/types.h>
+#include <exec/libraries.h>
+#include <exec/tasks.h>
+#include <dos/dos.h>
+#include <proto/exec.h>
+#include <proto/dos.h>
+
+#include <libraries/mpega.h>
+#include "../mpega_calls.h"
+
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+
+struct Library *MPEGABase = NULL;
+
+/* static: on the stack they could make the library use its own */
+static WORD pcm_left[MPEGA_PCM_SIZE];
+static WORD pcm_right[MPEGA_PCM_SIZE];
+
+/* 1 = full rate, high quality; 2 or 4 = low quality at half or a quarter */
+static int freq_div = 1;
+
+/* DateStamp() counts in 1/50 s */
+#define TICKS_PER_SEC   50L
+#define TICKS_PER_MIN   (60L * TICKS_PER_SEC)
+
+static long stamp_ticks(void)
+{
+    struct DateStamp ds;
+
+    DateStamp(&ds);
+
+    return ((ds.ds_Days * 1440L + ds.ds_Minute) * TICKS_PER_MIN) + ds.ds_Tick;
+}
+
+static void print_version(void)
+{
+    const char *id = (const char *)MPEGABase->lib_IdString;
+
+    printf("library : %s\n", id ? id : "(no ID string)");
+    printf("version : %ld.%ld\n", (long)MPEGABase->lib_Version, (long)MPEGABase->lib_Revision);
+}
+
+static void init_ctrl(MPEGA_CTRL *ctrl, int force_mono)
+{
+    memset(ctrl, 0, sizeof(*ctrl));
+
+    ctrl->bs_access          = NULL;
+    ctrl->check_mpeg         = 1;
+    ctrl->stream_buffer_size = 0;          /* library default */
+
+    ctrl->layer_1_2.force_mono    = (WORD)force_mono;
+    ctrl->layer_1_2.mono.freq_div = (WORD)freq_div;
+    ctrl->layer_1_2.mono.quality  = (freq_div > 1) ? MPEGA_QUALITY_LOW : MPEGA_QUALITY_HIGH;
+    ctrl->layer_1_2.mono.freq_max = 48000;
+    ctrl->layer_1_2.stereo        = ctrl->layer_1_2.mono;
+    ctrl->layer_3                 = ctrl->layer_1_2;
+}
+
+/* Decodes the whole file. Returns the ticks it took, or -1. */
+static long one_pass(const char *file, int force_mono, ULONG *ms_out,
+                     long *frames_out, int verbose)
+{
+    MPEGA_CTRL ctrl;
+    MPEGA_STREAM *s;
+    WORD *pcm[MPEGA_MAX_CHANNELS];
+    long t0, t1, frames = 0;
+    LONG n;
+
+    init_ctrl(&ctrl, force_mono);
+
+    s = MPEGA_open((char *)file, &ctrl);
+    if (!s) return -1;
+
+    if (verbose) {
+        printf("stream  : norm=%d layer=%d mode=%d bitrate=%d freq=%ld ch=%d\n",
+               (int)s->norm, (int)s->layer, (int)s->mode, (int)s->bitrate,
+               (long)s->frequency, (int)s->channels);
+        printf("        : dec_ch=%d dec_q=%d dec_freq=%ld duration=%lu ms\n",
+               (int)s->dec_channels, (int)s->dec_quality,
+               (long)s->dec_frequency, (unsigned long)s->ms_duration);
+    }
+
+    pcm[0] = pcm_left;
+    pcm[1] = pcm_right;
+
+    t0 = stamp_ticks();
+    while ((n = MPEGA_decode_frame(s, pcm)) > 0) frames++;
+    t1 = stamp_ticks();
+
+    /* -1 is the end of the file, anything else an error */
+    if (verbose)
+        printf("ended   : after %ld frames, decode_frame returned %ld\n",
+               frames, (long)n);
+
+    if (ms_out) MPEGA_time(s, ms_out);
+    if (frames_out) *frames_out = frames;
+
+    MPEGA_close(s);
+
+    return t1 - t0;
+}
+
+int main(int argc, char **argv)
+{
+    const char *file;
+    int passes = 3, force_mono = 0, i;
+    long best = -1, worst = -1;
+    ULONG ms = 0;
+    long frames = 0;
+
+    if (argc < 2) {
+        printf("usage: mpegabench <file.mp3> [passes] [mono] [half|quart]\n");
+        return RETURN_FAIL;
+    }
+
+    file = argv[1];
+
+    for (i = 2; i < argc; i++) {
+        if (strcmp(argv[i], "mono") == 0) force_mono = 1;
+        else if (strcmp(argv[i], "half") == 0) freq_div = 2;
+        else if (strcmp(argv[i], "quart") == 0) freq_div = 4;
+        else if (argv[i][0] >= '0' && argv[i][0] <= '9') passes = atoi(argv[i]);
+        else printf("ignoring unrecognised argument: %s\n", argv[i]);
+    }
+    if (passes < 1) passes = 1;
+
+    MPEGABase = OpenLibrary((STRPTR)"mpega.library", 2);
+    if (!MPEGABase) {
+        printf("cannot open mpega.library version 2 or higher\n");
+        return RETURN_FAIL;
+    }
+
+    print_version();
+    printf("file    : %s\n", file);
+    printf("mode    : %s, %s, %d pass%s\n", force_mono ? "force_mono" : "stereo",
+           freq_div == 4 ? "quarter rate asked" : freq_div == 2 ? "half rate asked" : "full rate",
+           passes, passes == 1 ? "" : "es");
+
+    /* with less than 12 KB the library uses its own stack */
+    {
+        struct Task *me = FindTask(NULL);
+        register char *sp __asm("sp");
+
+        __asm("" : "=r" (sp));
+
+        printf("stack   : %ld bytes free (total %ld)\n",
+               (long)(sp - (char *)me->tc_SPLower),
+               (long)((char *)me->tc_SPUpper - (char *)me->tc_SPLower));
+    }
+
+    /* not counted: it fills the file cache */
+    if (one_pass(file, force_mono, &ms, &frames, 1) < 0) {
+        printf("cannot open the stream (not an MPEG audio file?)\n");
+        CloseLibrary(MPEGABase);
+        return RETURN_FAIL;
+    }
+
+    for (i = 0; i < passes; i++) {
+        long t = one_pass(file, force_mono, &ms, &frames, 0);
+
+        if (t < 0) { printf("pass %d failed\n", i + 1); continue; }
+
+        printf("  pass %d: %ld ticks (%ld.%02ld s)\n",
+               i + 1, t, t / TICKS_PER_SEC, ((t % TICKS_PER_SEC) * 100) / TICKS_PER_SEC);
+
+        if (best  < 0 || t < best)  best  = t;
+        if (worst < 0 || t > worst) worst = t;
+    }
+
+    printf("\n");
+    printf("frames  : %ld\n", frames);
+    printf("audio   : %lu ms\n", (unsigned long)ms);
+
+    if (best <= 0) {
+        printf("elapsed : below the clock's resolution, use a longer file\n");
+    } else {
+        unsigned long elapsed_ms = (unsigned long)best * 1000UL / TICKS_PER_SEC;
+        unsigned long factor;
+
+        printf("elapsed : %lu ms (best of %d)\n", elapsed_ms, passes);
+
+        /* passes that differ a lot were disturbed, run it again */
+        if (worst > best) {
+            unsigned long spread = (unsigned long)(worst - best) * 100UL / (unsigned long)best;
+
+            printf("spread  : %lu%% between fastest and slowest pass%s\n",
+                   spread, (spread > 10) ? "  <-- TOO NOISY, RE-RUN" : "");
+        }
+
+        /* seconds of music per second, in hundredths */
+        factor = (unsigned long)ms * 100UL / elapsed_ms;
+        printf("realtime: %lu.%02lux\n", factor / 100, factor % 100);
+    }
+
+    CloseLibrary(MPEGABase);
+    return RETURN_OK;
+}

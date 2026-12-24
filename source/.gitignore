@@ -1,0 +1,12 @@
+*.o
+/mpega.library.tmp
+/mpega.library
+/mpega.library-hifi-forced
+/mpega.library-bugfix-only
+
+# make bench
+/mpegabench
+
+.DS_Store
+*~
+*.bak
